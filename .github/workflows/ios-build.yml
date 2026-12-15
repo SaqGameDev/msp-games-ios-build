@@ -101,7 +101,7 @@ jobs:
             {
               python3 tools/prepare_game.py "$slug" "work/$slug" &&
               "$GODOT" --headless --path "work/$slug" --import --quit &&
-              "$GODOT" --headless --path "work/$slug" --export-release "iOS" "work/$slug/build/$slug.ipa"
+              "$GODOT" --headless --path "work/$slug" --export-release "iOS" "$PWD/work/$slug/build/$slug.ipa"
             } > "$LOG" 2>&1 || true
             PROJ=$(find "work/$slug/build" -name "*.xcodeproj" -maxdepth 2 | head -1)
             if [ -z "$PROJ" ]; then echo "$slug EXPORT_FAIL" >> results/summary.txt; FAIL=1; tail -30 "$LOG"; continue; fi
