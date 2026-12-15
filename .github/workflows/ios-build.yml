@@ -84,7 +84,7 @@ jobs:
           mkdir -p "$DEST"
           cp -R ~/godot/templates/templates/* "$DEST/" 2>/dev/null || cp -R ~/godot/templates/* "$DEST/"
           ls "$DEST" | head
-          python3 -m pip install --quiet pillow
+          python3 -m pip install --quiet --break-system-packages pillow
           ~/godot/Godot.app/Contents/MacOS/Godot --version
       - name: Build batch (unsigned archive)
         env:
