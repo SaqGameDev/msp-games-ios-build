@@ -1,0 +1,132 @@
+name: iOS build (Godot)
+on:
+  workflow_dispatch:
+    inputs:
+      slugs:
+        description: "Comma-separated slugs, or: all / older100 / new200"
+        required: true
+        default: "emberkeepdefense"
+      batch_size:
+        description: "Games per matrix job (sequential inside job)"
+        required: true
+        default: "10"
+      signed:
+        description: "Signed App Store build (needs Apple secrets; stubbed)"
+        type: boolean
+        default: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      batches: ${{ steps.plan.outputs.batches }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          SLUGS: ${{ inputs.slugs }}
+          BATCH: ${{ inputs.batch_size }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          games = json.load(open("games.json"))
+          sel = os.environ["SLUGS"].strip()
+          if sel == "all": slugs = [g["slug"] for g in games]
+          elif sel in ("older100", "new200"): slugs = [g["slug"] for g in games if g["source_set"] == sel]
+          else: slugs = [s.strip() for s in sel.split(",") if s.strip()]
+          known = {g["slug"] for g in games}
+          bad = [s for s in slugs if s not in known]
+          assert not bad, f"unknown slugs: {bad}"
+          n = max(1, int(os.environ["BATCH"]))
+          batches = [",".join(slugs[i:i+n]) for i in range(0, len(slugs), n)]
+          print(f"{len(slugs)} games in {len(batches)} batches")
+          open(os.environ["GITHUB_OUTPUT"], "a").write("batches=" + json.dumps(batches) + "\n")
+          PY
+  build:
+    needs: plan
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        batch: ${{ fromJSON(needs.plan.outputs.batches) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Signed-mode gate (stub)
+        if: ${{ inputs.signed }}
+        env:
+          HAS_CERT: ${{ secrets.APPLE_DISTRIBUTION_CERT_P12_BASE64 != '' }}
+          HAS_ASC: ${{ secrets.ASC_API_KEY_P8_BASE64 != '' }}
+        run: |
+          echo "Signed path is stubbed until Apple secrets exist:"
+          echo "APPLE_TEAM_ID, APPLE_DISTRIBUTION_CERT_P12_BASE64, APPLE_DISTRIBUTION_CERT_PASSWORD,"
+          echo "ASC_API_KEY_P8_BASE64, ASC_API_KEY_ID, ASC_API_ISSUER_ID"
+          if [ "$HAS_CERT" != "true" ] || [ "$HAS_ASC" != "true" ]; then
+            echo "::error::Apple signing secrets missing - unsigned builds only for now"; exit 1
+          fi
+          echo "::error::Secrets present but signed export not yet wired (Phase 2)"; exit 1
+      - name: Cache Godot 4.8 + templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-4.8-stable-macos-arm64
+      - name: Download Godot 4.8 + export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          curl -fsSL -o godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_macos.arm64.zip
+          unzip -q godot.zip
+          curl -fsSL -o templates.tpz https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz
+          mkdir -p templates && unzip -q templates.tpz -d templates
+      - name: Install templates + Pillow
+        run: |
+          DEST="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
+          mkdir -p "$DEST"
+          cp -R ~/godot/templates/templates/* "$DEST/" 2>/dev/null || cp -R ~/godot/templates/* "$DEST/"
+          ls "$DEST" | head
+          python3 -m pip install --quiet pillow
+          ~/godot/Godot.app/Contents/MacOS/Godot --version
+      - name: Build batch (unsigned archive)
+        env:
+          BATCH: ${{ matrix.batch }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          GODOT="$HOME/godot/Godot.app/Contents/MacOS/Godot"
+          mkdir -p artifacts results
+          FAIL=0
+          IFS=',' read -ra SLUGS <<< "$BATCH"
+          for slug in "${SLUGS[@]}"; do
+            echo "=== $slug ==="
+            LOG="results/$slug.log"
+            {
+              python3 tools/prepare_game.py "$slug" "work/$slug" &&
+              "$GODOT" --headless --path "work/$slug" --import --quit &&
+              "$GODOT" --headless --path "work/$slug" --export-release "iOS" "work/$slug/build/$slug.ipa"
+            } > "$LOG" 2>&1 || true
+            PROJ=$(find "work/$slug/build" -name "*.xcodeproj" -maxdepth 2 | head -1)
+            if [ -z "$PROJ" ]; then echo "$slug EXPORT_FAIL" >> results/summary.txt; FAIL=1; tail -30 "$LOG"; continue; fi
+            SCHEME=$(xcodebuild -list -project "$PROJ" 2>/dev/null | awk '/Schemes:/{f=1;next} f&&NF{print $1;exit}')
+            echo "project=$PROJ scheme=$SCHEME" >> "$LOG"
+            if xcodebuild archive -project "$PROJ" -scheme "$SCHEME" \
+                 -archivePath "artifacts/$slug.xcarchive" \
+                 -destination "generic/platform=iOS" \
+                 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO >> "$LOG" 2>&1; then
+              APP=$(find "artifacts/$slug.xcarchive" -name "*.app" -maxdepth 4 | head -1)
+              SIZE=$(du -sm "$APP" | cut -f1)
+              echo "$slug ARCHIVE_OK app=${SIZE}MB" >> results/summary.txt
+              (cd artifacts && zip -qr "$slug-app.zip" "$slug.xcarchive" && rm -rf "$slug.xcarchive")
+            else
+              echo "$slug ARCHIVE_FAIL" >> results/summary.txt; FAIL=1; tail -40 "$LOG"
+            fi
+          done
+          cat results/summary.txt >> "$GITHUB_STEP_SUMMARY"
+          cat results/summary.txt
+          exit $FAIL
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-${{ strategy.job-index }}
+          path: |
+            artifacts/
+            results/
+          retention-days: 14

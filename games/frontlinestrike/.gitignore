@@ -1,0 +1,18 @@
+# Signing secrets — NEVER committed
+*.keystore
+*.jks
+# Build outputs
+*.aab
+*.apk
+*.ipa
+*.idsig
+build/
+builds/
+dist/
+*.zip
+# Generated Godot / Gradle state
+.godot/
+.gradle/
+android/
+!keystore/
+!keystore/*.keystore

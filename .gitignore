@@ -1,0 +1,10 @@
+.godot/
+work/
+artifacts/
+results/
+*.keystore
+*.jks
+*.p12
+*.p8
+*.mobileprovision
+.env

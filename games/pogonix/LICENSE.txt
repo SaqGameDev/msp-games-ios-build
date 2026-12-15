@@ -1,0 +1,35 @@
+Pogonix — Godot Game Template
+Copyright (c) 2026 MR SAQLAIN PRODUCTIONS. All rights reserved.
+
+This template is sold through Fab, and the Fab Standard License applies to
+your purchase via Fab. If there is any conflict between this file and the
+Fab Standard License / Fab terms governing your purchase, the Fab terms
+prevail.
+
+In plain terms, under that license:
+
+- You MAY use, copy, and modify this template's source code, art, and audio
+  to create your own games.
+- You MAY sell, publish, and distribute compiled games you make from this
+  template (including commercial releases), under your own name, package /
+  bundle IDs, signing keys, and store accounts.
+- You may NOT resell, redistribute, sublicense, share, or give away this
+  source template itself, in whole or in substantial part, whether modified
+  or unmodified, free or paid — including as a template, asset pack, starter
+  kit, or source-code product.
+- You may NOT claim the unmodified template as your own original work for
+  resale as source.
+- No signing keystore, password, credential, or signed build is included in
+  this template, and none is licensed to you. Use your own.
+
+Third-party components keep their own licenses:
+
+- Godot Engine is MIT-licensed (engine not included in this package).
+- The GodotGooglePlayBilling plugin in addons/ is MIT-licensed, copyright
+  Godot Engine contributors; see addons/GodotGooglePlayBilling/LICENSE.
+
+The template is provided "as is", without warranty of any kind, to the
+extent permitted by the Fab terms and applicable law.
+
+Publisher: MR SAQLAIN PRODUCTIONS
+Support: support@mrsaqlainproductions.com
