@@ -2,11 +2,26 @@
 import math, os, random, struct, wave
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-FONT_BOLD = "/home/hatch/workspace/ebooks/batch73/romantasy-01/OpenSans-ExtraBold.ttf"
-FONT_REG = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+FONT_BOLD_CANDIDATES = [
+    "/home/hatch/workspace/ebooks/batch73/romantasy-01/OpenSans-ExtraBold.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    "/System/Library/Fonts/Helvetica.ttc",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+]
+FONT_REG_CANDIDATES = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/System/Library/Fonts/Helvetica.ttc",
+]
 
 def font(size, bold=True):
-    return ImageFont.truetype(FONT_BOLD if bold else FONT_REG, size)
+    for path in (FONT_BOLD_CANDIDATES if bold else FONT_REG_CANDIDATES):
+        if os.path.exists(path):
+            try:
+                return ImageFont.truetype(path, size)
+            except OSError:
+                continue
+    return ImageFont.load_default(size=size)
 
 def lerp_c(a, b, t):
     return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
